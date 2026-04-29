@@ -47,4 +47,44 @@ export async function DELETE(request: Request) {
       message: error.message || 'Error deleting record'
     }, { status: 500 });
   }
+export async function PUT(request: Request) {
+  try {
+    const { id, data } = await request.json();
+    if (!id || !data) {
+      return NextResponse.json({ success: false, message: 'Missing ID or data body' }, { status: 400 });
+    }
+
+    await query(`UPDATE submissions SET data = $1 WHERE id = $2`, [data, id]);
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Error updating record'
+    }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { data } = await request.json();
+    if (!data) {
+      return NextResponse.json({ success: false, message: 'Missing data payload' }, { status: 400 });
+    }
+
+    const res = await query(
+      `INSERT INTO submissions (data) VALUES ($1) RETURNING id, created_at`,
+      [data]
+    );
+
+    return NextResponse.json({
+      success: true,
+      id: res.rows[0].id,
+      created_at: res.rows[0].created_at
+    }, { status: 201 });
+  } catch (error: any) {
+    return NextResponse.json({
+      success: false,
+      message: error.message || 'Error creating record'
+    }, { status: 500 });
+  }
 }

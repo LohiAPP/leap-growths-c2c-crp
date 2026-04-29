@@ -130,6 +130,107 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<'latest' | 'oldest'>('latest');
 
+  // CRUD States
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [mFullName, setMFullName] = useState<string>('');
+  const [mEmail, setMEmail] = useState<string>('');
+  const [mPhone, setMPhone] = useState<string>('');
+  const [mCollege, setMCollege] = useState<string>('');
+  const [mBranch, setMBranch] = useState<string>('');
+  const [mYear, setMYear] = useState<string>('');
+
+  const openCreateModal = () => {
+    setModalMode('create');
+    setEditingId(null);
+    setMFullName('');
+    setMEmail('');
+    setMPhone('');
+    setMCollege('');
+    setMBranch('');
+    setMYear('');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (submission: any) => {
+    setModalMode('edit');
+    setEditingId(submission.id);
+    const sInfo = submission.data?.studentInfo || {};
+    setMFullName(sInfo.fullName || '');
+    setMEmail(sInfo.emailAddress || '');
+    setMPhone(sInfo.phoneNumber || '');
+    setMCollege(sInfo.college || '');
+    setMBranch(sInfo.branch || '');
+    setMYear(sInfo.yearOfStudy || '');
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this submission?')) return;
+    try {
+      const res = await fetch(`/api/submissions?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        setRecords(records.filter(r => r.id !== id));
+      } else {
+        alert(data.message || 'Failed to delete record');
+      }
+    } catch (err) {
+      alert('Error connecting to server.');
+    }
+  };
+
+  const handleModalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const studentInfo = {
+      fullName: mFullName,
+      emailAddress: mEmail,
+      phoneNumber: mPhone,
+      college: mCollege,
+      branch: mBranch,
+      yearOfStudy: mYear
+    };
+
+    try {
+      if (modalMode === 'create') {
+        const payload = { data: { studentInfo } };
+        const res = await fetch('/api/submissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const resData = await res.json();
+        if (resData.success) {
+          setRecords([{ id: resData.id, created_at: resData.created_at, data: { studentInfo } }, ...records]);
+          setIsModalOpen(false);
+        } else {
+          alert(resData.message || 'Failed to create record');
+        }
+      } else {
+        const existingRecord = records.find(r => r.id === editingId);
+        const updatedData = {
+          ...existingRecord?.data,
+          studentInfo
+        };
+        const res = await fetch('/api/submissions', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: editingId, data: updatedData })
+        });
+        const resData = await res.json();
+        if (resData.success) {
+          setRecords(records.map(r => r.id === editingId ? { ...r, data: updatedData } : r));
+          setIsModalOpen(false);
+        } else {
+          alert(resData.message || 'Failed to update record');
+        }
+      }
+    } catch (err) {
+      alert('Error submitting changes.');
+    }
+  };
+
   useEffect(() => {
     if (typeof window !== 'undefined' && localStorage.getItem('admin_auth') === 'true') {
       setIsAuthorized(true);
@@ -435,12 +536,20 @@ export default function AdminDashboard() {
       {/* Result Info & Export */}
       <div style={{ maxWidth: '1200px', margin: '0 auto 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--muted)' }}>Showing {filteredRecords.length} results</p>
-        <button 
-          onClick={exportToCSV}
-          style={{ padding: '8px 16px', background: 'var(--w4)', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
-        >
-          📥 Export CSV (Filtered)
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button 
+            onClick={openCreateModal}
+            style={{ padding: '8px 16px', background: 'var(--teal)', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
+          >
+            ➕ Add Manual Entry
+          </button>
+          <button 
+            onClick={exportToCSV}
+            style={{ padding: '8px 16px', background: 'var(--w4)', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
+          >
+            📥 Export CSV (Filtered)
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -593,12 +702,26 @@ export default function AdminDashboard() {
                       </div>
                     )}
                   </div>
-                  <button 
-                    onClick={() => toggleExpand(row.id)}
-                    style={{ padding: '10px 20px', borderRadius: '30px', background: isExpanded ? 'var(--teal)' : 'var(--teal-dark)', color: 'var(--white)', border: 'none', fontWeight: 700, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s' }}
-                  >
-                    {isExpanded ? 'Collapse Details ▲' : 'View Full Details ▼'}
-                  </button>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                    <button 
+                      onClick={() => openEditModal(row)}
+                      style={{ padding: '8px 16px', borderRadius: '30px', background: 'var(--teal-light)', color: 'var(--teal-dark)', border: '1px solid var(--teal)', fontWeight: 700, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s' }}
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button 
+                      onClick={() => handleDelete(row.id)}
+                      style={{ padding: '8px 16px', borderRadius: '30px', background: '#FEE2E2', color: '#991B1B', border: '1px solid #FCA5A5', fontWeight: 700, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s' }}
+                    >
+                      🗑️ Delete
+                    </button>
+                    <button 
+                      onClick={() => toggleExpand(row.id)}
+                      style={{ padding: '10px 20px', borderRadius: '30px', background: isExpanded ? 'var(--teal)' : 'var(--teal-dark)', color: 'var(--white)', border: 'none', fontWeight: 700, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s' }}
+                    >
+                      {isExpanded ? 'Collapse Details ▲' : 'View Full Details ▼'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Expanded Details */}
@@ -961,6 +1084,58 @@ export default function AdminDashboard() {
           })
         )}
       </div>
+      {/* CRUD Modal */}
+      {isModalOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div style={{ background: 'var(--white)', padding: '2rem', borderRadius: '16px', width: '100%', maxWidth: '500px', boxShadow: '0 10px 30px rgba(0,0,0,0.3)', position: 'relative' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)', marginBottom: '1.5rem' }}>
+              {modalMode === 'create' ? '➕ Create Manual Entry' : '✏️ Edit Student Info'}
+            </h3>
+
+            <form onSubmit={handleModalSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>Full Name</label>
+                <input type="text" required value={mFullName} onChange={(e) => setMFullName(e.target.value)} placeholder="Full Name" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>Email Address</label>
+                <input type="email" required value={mEmail} onChange={(e) => setMEmail(e.target.value)} placeholder="Email Address" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>Phone Number</label>
+                <input type="text" value={mPhone} onChange={(e) => setMPhone(e.target.value)} placeholder="Phone Number" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>College</label>
+                <input type="text" value={mCollege} onChange={(e) => setMCollege(e.target.value)} placeholder="College" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>Branch</label>
+                  <input type="text" value={mBranch} onChange={(e) => setMBranch(e.target.value)} placeholder="Branch" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '6px' }}>Year of Study</label>
+                  <input type="text" value={mYear} onChange={(e) => setMYear(e.target.value)} placeholder="Year of Study" style={{ width: '100%', padding: '11px 14px', border: '1.5px solid var(--border)', borderRadius: '8px', fontSize: '14px', color: 'var(--text)', outline: 'none' }} />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                <button type="submit" style={{ flex: 1, padding: '12px', background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '30px', fontWeight: 700, fontSize: '15px', cursor: 'pointer', boxShadow: '0 4px 12px rgba(44, 177, 188, 0.3)' }}>
+                  {modalMode === 'create' ? 'Save Entry' : 'Update Entry'}
+                </button>
+                <button type="button" onClick={() => setIsModalOpen(false)} style={{ flex: 1, padding: '12px', background: 'var(--border)', color: 'var(--text)', border: 'none', borderRadius: '30px', fontWeight: 700, fontSize: '15px', cursor: 'pointer' }}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
