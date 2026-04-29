@@ -122,6 +122,8 @@ export default function AdminDashboard() {
 
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState<number | 'all'>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Filters
   const [startDate, setStartDate] = useState<string>('');
@@ -347,6 +349,17 @@ export default function AdminDashboard() {
     return sortBy === 'latest' ? dateB - dateA : dateA - dateB;
   });
 
+  // Pagination Logic
+  const indexOfLastRecord = pageSize === 'all' ? filteredRecords.length : currentPage * (pageSize as number);
+  const indexOfFirstRecord = pageSize === 'all' ? 0 : indexOfLastRecord - (pageSize as number);
+  const currentRecords = filteredRecords.slice(indexOfFirstRecord, indexOfLastRecord);
+  const totalPages = pageSize === 'all' ? 1 : Math.ceil(filteredRecords.length / (pageSize as number));
+
+  // Reset page on filter/size change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredRecords.length, pageSize]);
+
   const exportToCSV = () => {
     const recordsToExport = selectedIds.length > 0 
       ? filteredRecords.filter(r => selectedIds.includes(r.id)) 
@@ -566,17 +579,32 @@ export default function AdminDashboard() {
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, color: 'var(--muted)', cursor: 'pointer' }}>
             <input 
               type="checkbox" 
-              checked={selectedIds.length === filteredRecords.length && filteredRecords.length > 0}
+              checked={currentRecords.length > 0 && currentRecords.every(r => selectedIds.includes(r.id))}
               onChange={(e) => {
                 if (e.target.checked) {
-                  setSelectedIds(filteredRecords.map(r => r.id));
+                  const newSelected = [...selectedIds];
+                  currentRecords.forEach(r => {
+                    if (!newSelected.includes(r.id)) newSelected.push(r.id);
+                  });
+                  setSelectedIds(newSelected);
                 } else {
-                  setSelectedIds([]);
+                  setSelectedIds(selectedIds.filter(id => !currentRecords.map(r => r.id).includes(id)));
                 }
               }}
             />
-            Select All (Filtered)
+            Select All on Page
           </label>
+          <select 
+            value={pageSize} 
+            onChange={(e) => setPageSize(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            style={{ padding: '6px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: 'white', color: 'var(--text)', fontWeight: 600, cursor: 'pointer' }}
+          >
+            <option value={10}>10 per page</option>
+            <option value={25}>25 per page</option>
+            <option value={50}>50 per page</option>
+            <option value={100}>100 per page</option>
+            <option value="all">Show All</option>
+          </select>
         </div>
         <div style={{ display: 'flex', gap: '10px' }}>
           {selectedIds.length > 0 && (
@@ -648,12 +676,12 @@ export default function AdminDashboard() {
 
       {/* Submissions List */}
       <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        {filteredRecords.length === 0 ? (
+        {currentRecords.length === 0 ? (
           <div style={{ background: 'var(--white)', padding: '3rem', borderRadius: '16px', textAlign: 'center', border: '1px solid var(--border)', color: 'var(--muted)' }}>
             <p style={{ fontSize: '16px', fontWeight: 600 }}>No submissions found matching filters.</p>
           </div>
         ) : (
-          filteredRecords.map((row) => {
+          currentRecords.map((row) => {
             const isExpanded = expandedCards[row.id];
 
             // Data Extraction with Optional Chaining & Fallbacks
@@ -1146,6 +1174,29 @@ export default function AdminDashboard() {
               </div>
             );
           })
+        )}
+
+        {/* Pagination Controls */}
+        {pageSize !== 'all' && totalPages > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '1.5rem' }}>
+            <button 
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              style={{ padding: '8px 16px', background: 'var(--white)', border: '1px solid var(--border)', borderRadius: '8px', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', color: currentPage === 1 ? 'var(--muted)' : 'var(--text)', fontWeight: 600 }}
+            >
+              ◀ Previous
+            </button>
+            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
+              Page {currentPage} of {totalPages}
+            </span>
+            <button 
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              style={{ padding: '8px 16px', background: 'var(--white)', border: '1px solid var(--border)', borderRadius: '8px', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', color: currentPage === totalPages ? 'var(--muted)' : 'var(--text)', fontWeight: 600 }}
+            >
+              Next ▶
+            </button>
+          </div>
         )}
       </div>
       {/* CRUD Modal */}
