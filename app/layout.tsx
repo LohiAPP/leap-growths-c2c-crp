@@ -2,6 +2,10 @@ import React from 'react';
 
 export const metadata = {
   title: 'C2C-CRP Self-Analysis & Feedback — LEAP Growths Academy',
+  description: "Corporate Readiness Assessment Platform",
+  icons: {
+    icon: "/api/favicon",
+  },
 };
 
 export default function RootLayout({
@@ -15,7 +19,8 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-        <style dangerouslySetInnerHTML={{ __html: `
+        <style dangerouslySetInnerHTML={{
+          __html: `
           :root {
             --teal: #2cb1bc;
             --teal-dark: #0F4C81;
