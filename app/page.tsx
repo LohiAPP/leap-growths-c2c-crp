@@ -100,7 +100,7 @@ export default function Home() {
   const submitForm = async () => {
     setIsSubmitting(true);
     try {
-      const res = await fetch('/api/submit', {
+      const res = await fetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
