@@ -1,16 +1,33 @@
 # Dependencies
 node_modules/
 
-# Next.js Build
+# Next.js build
 .next/
 out/
 
-# Environments
+# Env files (VERY IMPORTANT)
 .env
-*.local
-.env*.local
+.env.local
+.env.*
 
-# Debug logs
+# Logs
+logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# OS files
+.DS_Store
+
+# Build / dist
+dist/
+coverage/
+
+# Misc
+.cache
+.parcel-cache
+.nyc_output
+
+# IDE
+.vscode/
