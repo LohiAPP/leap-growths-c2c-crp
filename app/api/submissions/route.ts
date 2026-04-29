@@ -81,3 +81,41 @@ export async function POST(request: Request) {
     await pool.end();
   }
 }
+
+export async function DELETE(request: Request) {
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+  });
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (id) {
+      await pool.query('DELETE FROM submissions WHERE id = $1', [id]);
+      return NextResponse.json({ success: true, message: 'Record deleted' });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { ids } = body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Missing ID(s) for deletion' },
+        { status: 400 }
+      );
+    }
+
+    await pool.query('DELETE FROM submissions WHERE id = ANY($1)', [ids]);
+    return NextResponse.json({ success: true, message: `${ids.length} records deleted` });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, message: error.message || 'Error deleting record(s)' },
+      { status: 500 }
+    );
+  } finally {
+    await pool.end();
+  }
+}
+

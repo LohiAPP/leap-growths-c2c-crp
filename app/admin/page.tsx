@@ -121,6 +121,7 @@ export default function AdminDashboard() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Filters
   const [startDate, setStartDate] = useState<string>('');
@@ -175,6 +176,27 @@ export default function AdminDashboard() {
         setRecords(records.filter(r => r.id !== id));
       } else {
         alert(data.message || 'Failed to delete record');
+      }
+    } catch (err) {
+      alert('Error connecting to server.');
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedIds.length} selected submissions?`)) return;
+    try {
+      const res = await fetch('/api/submissions', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRecords(records.filter(r => !selectedIds.includes(r.id)));
+        setSelectedIds([]);
+      } else {
+        alert(data.message || 'Failed to delete records');
       }
     } catch (err) {
       alert('Error connecting to server.');
@@ -326,13 +348,17 @@ export default function AdminDashboard() {
   });
 
   const exportToCSV = () => {
-    if (filteredRecords.length === 0) return;
+    const recordsToExport = selectedIds.length > 0 
+      ? filteredRecords.filter(r => selectedIds.includes(r.id)) 
+      : filteredRecords;
+
+    if (recordsToExport.length === 0) return;
 
     const flattenedRows: any[] = [];
     const allKeysSet = new Set<string>();
     const baseHeaders = ['Name', 'Email', 'Phone', 'College', 'Year', 'Branch', 'Date'];
 
-    filteredRecords.forEach((r) => {
+    recordsToExport.forEach((r) => {
       const flat: any = {};
       
       flat['Name'] = r.data?.studentInfo?.fullName || '';
@@ -535,8 +561,32 @@ export default function AdminDashboard() {
 
       {/* Result Info & Export */}
       <div style={{ maxWidth: '1200px', margin: '0 auto 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--muted)' }}>Showing {filteredRecords.length} results</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+          <p style={{ fontSize: '14px', fontWeight: 600, color: 'var(--muted)' }}>Showing {filteredRecords.length} results</p>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, color: 'var(--muted)', cursor: 'pointer' }}>
+            <input 
+              type="checkbox" 
+              checked={selectedIds.length === filteredRecords.length && filteredRecords.length > 0}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  setSelectedIds(filteredRecords.map(r => r.id));
+                } else {
+                  setSelectedIds([]);
+                }
+              }}
+            />
+            Select All (Filtered)
+          </label>
+        </div>
         <div style={{ display: 'flex', gap: '10px' }}>
+          {selectedIds.length > 0 && (
+            <button 
+              onClick={handleDeleteSelected}
+              style={{ padding: '8px 16px', background: '#EF4444', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
+            >
+              🗑️ Delete Selected ({selectedIds.length})
+            </button>
+          )}
           <button 
             onClick={openCreateModal}
             style={{ padding: '8px 16px', background: 'var(--teal)', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
@@ -547,7 +597,7 @@ export default function AdminDashboard() {
             onClick={exportToCSV}
             style={{ padding: '8px 16px', background: 'var(--w4)', color: 'var(--white)', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
           >
-            📥 Export CSV (Filtered)
+            {selectedIds.length > 0 ? `📥 Export CSV (${selectedIds.length})` : '📥 Export CSV (Filtered)'}
           </button>
         </div>
       </div>
@@ -675,32 +725,46 @@ export default function AdminDashboard() {
                 
                 {/* Student Card Header (Summary) */}
                 <div style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isExpanded ? 'var(--teal-light)' : 'transparent', borderBottom: isExpanded ? '1px solid var(--border)' : 'none', transition: 'background 0.2s' }}>
-                  <div>
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>{studentInfo.fullName || 'Anonymous'}</h3>
-                    <p style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>
-                      {studentInfo.college || 'No College'} &bull; {studentInfo.yearOfStudy || 'No Year'}
-                    </p>
-                    <div style={{ display: 'flex', gap: '1rem', marginTop: '8px', fontSize: '12px', fontWeight: 600 }}>
-                      <span style={{ color: 'var(--teal-dark)' }}>📧 {studentInfo.emailAddress || 'N/A'}</span>
-                      <span style={{ color: 'var(--teal-dark)' }}>📞 {studentInfo.phoneNumber || 'N/A'}</span>
-                    </div>
+                  <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedIds.includes(row.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds([...selectedIds, row.id]);
+                        } else {
+                          setSelectedIds(selectedIds.filter(id => id !== row.id));
+                        }
+                      }}
+                      style={{ marginTop: '5px', width: '18px', height: '18px', cursor: 'pointer' }}
+                    />
+                    <div>
+                      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--dark)' }}>{studentInfo.fullName || 'Anonymous'}</h3>
+                      <p style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>
+                        {studentInfo.college || 'No College'} &bull; {studentInfo.yearOfStudy || 'No Year'}
+                      </p>
+                      <div style={{ display: 'flex', gap: '1rem', marginTop: '8px', fontSize: '12px', fontWeight: 600 }}>
+                        <span style={{ color: 'var(--teal-dark)' }}>📧 {studentInfo.emailAddress || 'N/A'}</span>
+                        <span style={{ color: 'var(--teal-dark)' }}>📞 {studentInfo.phoneNumber || 'N/A'}</span>
+                      </div>
 
-                    {/* Metrics Badge */}
-                    <div style={{ display: 'flex', gap: '1.5rem', marginTop: '12px', alignItems: 'center' }}>
-                      <div style={{ background: `${completionColor}15`, color: completionColor, padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, border: `1px solid ${completionColor}30` }}>
-                        Completion: {completion}%
+                      {/* Metrics Badge */}
+                      <div style={{ display: 'flex', gap: '1.5rem', marginTop: '12px', alignItems: 'center' }}>
+                        <div style={{ background: `${completionColor}15`, color: completionColor, padding: '4px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, border: `1px solid ${completionColor}30` }}>
+                          Completion: {completion}%
+                        </div>
+                        <div style={{ color: 'var(--text)', fontSize: '12px', fontWeight: 700 }}>
+                          Score: <span style={{ color: 'var(--teal-dark)', fontSize: '14px' }}>{score}</span> / 10
+                        </div>
                       </div>
-                      <div style={{ color: 'var(--text)', fontSize: '12px', fontWeight: 700 }}>
-                        Score: <span style={{ color: 'var(--teal-dark)', fontSize: '14px' }}>{score}</span> / 10
-                      </div>
-                    </div>
 
-                    {missing.length > 0 && (
-                      <div style={{ marginTop: '12px', fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>
-                        <span style={{ textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.5px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Missing Sections:</span>
-                        {missing.join(', ')}
-                      </div>
-                    )}
+                      {missing.length > 0 && (
+                        <div style={{ marginTop: '12px', fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>
+                          <span style={{ textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.5px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Missing Sections:</span>
+                          {missing.join(', ')}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <button 
